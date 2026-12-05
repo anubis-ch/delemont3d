@@ -5,8 +5,7 @@ bâtiments avec façades, relief, orthophotos, 107 000 arbres détectés par LiD
 recherche de rues, mode piéton, soleil réglable heure par heure et carte des
 îlots de chaleur en été.
 
-**Voir en ligne :** https://VOTRE-NOM.github.io/delemont3d/
-(remplacer `VOTRE-NOM` par le nom du compte GitHub)
+**Voir en ligne :** https://johanpidoux-cloud.github.io/delemont3d/
 
 ## Utilisation
 
