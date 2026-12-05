@@ -1,0 +1,25 @@
+Delémont 3D
+Copyright 2026 Johan Pidoux
+
+Le code de ce projet (scripts, visionneuse web) est distribué sous la licence
+Apache 2.0 (voir le fichier LICENSE).
+
+Les données géographiques incluses dans web/data/ ne sont PAS couvertes par la
+licence Apache 2.0. Elles restent soumises aux conditions de leurs producteurs :
+
+- Bâtiments 3D, relief, orthophotos, LiDAR (et données dérivées : façades,
+  terrain, arbres, aperçu) : Source : Office fédéral de topographie swisstopo,
+  https://www.swisstopo.admin.ch — géodonnées gratuites (OGD), utilisation
+  libre à condition d'indiquer la source.
+
+- Rues, lieux et mobilier urbain (web/data/commune/lieux.json et mobilier.json) :
+  © contributeurs OpenStreetMap, https://www.openstreetmap.org/copyright —
+  Open Database License (ODbL) 1.0. Toute base de données dérivée doit rester
+  sous ODbL.
+
+- Températures de surface (web/data/chaleur/) : Landsat 8/9 Collection 2 Level-2,
+  courtesy of the U.S. Geological Survey (domaine public), obtenues via
+  Microsoft Planetary Computer ; canopée dérivée des données swisstopo.
+
+La visionneuse utilise three.js (licence MIT, © three.js authors), chargé depuis
+le CDN jsDelivr.

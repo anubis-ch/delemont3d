@@ -1,0 +1,8 @@
+# Données brutes et intermédiaires (trop volumineuses, se retéléchargent avec les scripts)
+/data/
+__pycache__/
+*.pyc
+*.tar
+*.log
+Thumbs.db
+desktop.ini

@@ -1,0 +1,124 @@
+{
+ "emprise_lv95": [
+  2588750.0,
+  1244000.0,
+  2595000.0,
+  1249500.0
+ ],
+ "emprise_locale": {
+  "x0": -3250.0,
+  "x1": 3000.0,
+  "z0": -4500.0,
+  "z1": 1000.0
+ },
+ "resolution_m": 5.0,
+ "seuils_C": [
+  -2.0,
+  2.0,
+  5.0,
+  8.0
+ ],
+ "classes": [
+  {
+   "couleur": "vert",
+   "nom": "Frais",
+   "rgb": [
+    46,
+    160,
+    67
+   ],
+   "part": 0.375
+  },
+  {
+   "couleur": "jaune",
+   "nom": "Modéré",
+   "rgb": [
+    240,
+    210,
+    40
+   ],
+   "part": 0.189
+  },
+  {
+   "couleur": "orange",
+   "nom": "Chaud",
+   "rgb": [
+    245,
+    140,
+    30
+   ],
+   "part": 0.216
+  },
+  {
+   "couleur": "rouge",
+   "nom": "Très chaud",
+   "rgb": [
+    220,
+    40,
+    35
+   ],
+   "part": 0.182
+  },
+  {
+   "couleur": "violet",
+   "nom": "Extrême (îlot)",
+   "rgb": [
+    130,
+    40,
+    160
+   ],
+   "part": 0.039
+  }
+ ],
+ "scenes": [
+  {
+   "date": "2025-08-08",
+   "satellite": "landsat-9",
+   "mediane_C": 30.9,
+   "p95_C": 39.4,
+   "max_C": 45.0
+  },
+  {
+   "date": "2026-07-10",
+   "satellite": "landsat-9",
+   "mediane_C": 39.6,
+   "p95_C": 48.4,
+   "max_C": 53.1
+  },
+  {
+   "date": "2023-06-24",
+   "satellite": "landsat-8",
+   "mediane_C": 28.9,
+   "p95_C": 37.8,
+   "max_C": 42.7
+  },
+  {
+   "date": "2022-08-08",
+   "satellite": "landsat-8",
+   "mediane_C": 31.1,
+   "p95_C": 39.7,
+   "max_C": 44.1
+  },
+  {
+   "date": "2025-08-09",
+   "satellite": "landsat-8",
+   "mediane_C": 31.1,
+   "p95_C": 38.6,
+   "max_C": 44.1
+  },
+  {
+   "date": "2022-08-09",
+   "satellite": "landsat-9",
+   "mediane_C": 32.9,
+   "p95_C": 40.1,
+   "max_C": 45.2
+  }
+ ],
+ "k_canopee_C": 8.0,
+ "canopee_commune": 0.266,
+ "methode": "Ecart de la temperature de surface a la mediane de la commune, moyenne de jours d'ete sans nuages (Landsat 8/9, ~100 m), affine a 10 m avec la couverture des arbres (LiDAR swisstopo).",
+ "sources": [
+  "Temperature de surface : Landsat 8/9 Collection 2 Level-2, USGS, via Microsoft Planetary Computer",
+  "Canopee : arbres detectes dans swissSURFACE3D (LiDAR) (c) swisstopo"
+ ]
+}
