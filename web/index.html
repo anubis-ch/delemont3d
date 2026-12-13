@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Delémont 3D</title>
+<style>
+  :root { --fond: rgba(18, 22, 26, .78); --bord: rgba(255,255,255,.12); --txt: #eef1f3; --acc: #e8c46a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c9d6e2; font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--txt); }
+  canvas { display: block; touch-action: none; }
+  #panneau { position: fixed; top: 12px; left: 12px; width: 300px; max-width: calc(100vw - 24px); background: var(--fond); backdrop-filter: blur(8px); border: 1px solid var(--bord); border-radius: 12px; padding: 12px 14px; }
+  #panneau h1 { margin: 0 0 2px; font-size: 17px; font-weight: 650; letter-spacing: .2px; }
+  #panneau .sous { opacity: .7; font-size: 12px; margin-bottom: 10px; }
+  #panneau label { display: block; font-size: 12px; opacity: .75; margin: 10px 0 4px; }
+  input[type=search] { width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--bord); background: rgba(255,255,255,.08); color: var(--txt); font-size: 14px; }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  .ligne { display: flex; gap: 6px; }
+  button { flex: 1; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--bord); background: rgba(255,255,255,.08); color: var(--txt); cursor: pointer; font-size: 13px; }
+  button.actif { background: var(--acc); color: #1c1a14; border-color: var(--acc); font-weight: 600; }
+  #aide { font-size: 12px; opacity: .72; margin-top: 10px; }
+  #replier { position: absolute; top: 8px; right: 10px; flex: none; padding: 2px 8px; }
+  #panneau.replie > :not(h1):not(#replier) { display: none; }
+  #credits { position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: #1d2329; background: rgba(255,255,255,.65); padding: 3px 7px; border-radius: 6px; }
+  #chargement { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: linear-gradient(#b9cde0, #e9eef2); color: #24303a; transition: opacity .6s; z-index: 5; }
+  #chargement .barre { width: 260px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.12); overflow: hidden; }
+  #chargement .barre div { height: 100%; width: 0; background: #2f5d7c; transition: width .2s; }
+  #pieton-aide { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: 8px 12px; font-size: 13px; display: none; }
+  #pad { position: fixed; bottom: 70px; right: 18px; display: none; gap: 6px; flex-direction: column; }
+  #pad button { width: 56px; height: 44px; font-size: 18px; }
+  #legende { position: fixed; left: 12px; bottom: 30px; width: 300px; max-width: calc(100vw - 24px); background: var(--fond); backdrop-filter: blur(8px); border: 1px solid var(--bord); border-radius: 12px; padding: 10px 12px; display: none; font-size: 12.5px; }
+  #legende h2 { margin: 0 0 6px; font-size: 14px; font-weight: 650; }
+  #legende .cl { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  #legende .cl i { width: 22px; height: 13px; border-radius: 3px; flex: none; border: 1px solid rgba(255,255,255,.25); }
+  #legende .cl span:last-child { margin-left: auto; opacity: .65; font-variant-numeric: tabular-nums; }
+  #legende .cl.ici { outline: 2px solid var(--acc); outline-offset: 1px; border-radius: 4px; }
+  #legende .note { opacity: .7; font-size: 11px; margin-top: 7px; line-height: 1.3; }
+  #legende #ici { margin-top: 6px; font-weight: 600; }
+  #b-chaleur.actif { background: #c2410c; border-color: #c2410c; color: #fff; }
+  @media (max-width: 600px) { #panneau { width: auto; right: 12px; } #legende { bottom: 34px; right: 12px; width: auto; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="chargement"><div style="font-size:18px;font-weight:600">Delémont 3D</div><div class="barre"><div></div></div><div id="etat">Chargement…</div></div>
+
+<div id="panneau">
+  <h1>Delémont 3D</h1>
+  <button id="replier" title="Replier">–</button>
+  <div class="sous" id="sous-titre">Pilote : Vieille Ville et gare</div>
+  <input type="search" id="recherche" list="lieux" placeholder="Rechercher une rue, un lieu…" autocomplete="off">
+  <datalist id="lieux"></datalist>
+  <label>Mode de visite</label>
+  <div class="ligne">
+    <button id="b-aerien" class="actif">Vue aérienne</button>
+    <button id="b-pieton">À pied</button>
+  </div>
+  <label>Heure (21 juin) : <span id="heure-txt">15:00</span></label>
+  <input type="range" id="heure" min="6" max="20.5" step="0.25" value="15">
+  <label>Canicule</label>
+  <div class="ligne"><button id="b-chaleur" title="Zones plus ou moins chaudes en été">Îlots de chaleur : afficher</button></div>
+  <label>Qualité</label>
+  <div class="ligne">
+    <button id="q-haute">Haute</button>
+    <button id="q-normale">Normale</button>
+  </div>
+  <div id="aide">Souris : clic gauche = déplacer · clic droit = pivoter · molette = zoom · double-clic = aller à ce point.</div>
+</div>
+<div id="pieton-aide">À pied : <b>Z Q S D</b> ou flèches pour marcher · <b>Maj</b> pour courir · glisser la souris pour regarder</div>
+<div id="pad"><button data-k="avant">▲</button><button data-k="arriere">▼</button></div>
+<div id="legende">
+  <h2>Îlots de chaleur en été</h2>
+  <div id="classes"></div>
+  <div id="ici"></div>
+  <div class="note" id="chal-note"></div>
+</div>
+<div id="credits">Données © swisstopo · © contributeurs OpenStreetMap<span id="cred-chal" style="display:none"> · Landsat : USGS</span></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const params = new URLSearchParams(location.search);
+let ZONE = params.get('zone') || 'commune';
+let BASE = `data/${ZONE}/`;
+const $ = (id) => document.getElementById(id);
+const mobile = matchMedia('(pointer: coarse)').matches;
+
+// ------------------------------------------------------------ rendu
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.62;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const ANISO = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xc3d3e2, 0.00042);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 30000);
+
+const controls = new MapControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.minDistance = 8;
+controls.maxDistance = 6000;
+controls.zoomToCursor = true;
+controls.screenSpacePanning = false;
+
+// ------------------------------------------------------------ ciel & soleil
+const sky = new Sky();
+sky.scale.setScalar(20000);
+const su = sky.material.uniforms;
+su.turbidity.value = 5.5; su.rayleigh.value = 1.4; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.8;
+scene.add(sky);
+
+const soleil = new THREE.DirectionalLight(0xfff1dc, 3.0);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(4096, 4096);
+soleil.shadow.bias = -0.0003;
+soleil.shadow.normalBias = 0.35;
+scene.add(soleil, soleil.target);
+const hemi = new THREE.HemisphereLight(0xc9dcf5, 0x5e5848, 0.35);
+scene.add(hemi);
+const dirSoleil = new THREE.Vector3();
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const skyEnvScene = new THREE.Scene();
+const skyEnv = new Sky(); skyEnv.scale.setScalar(1000); skyEnvScene.add(skyEnv);
+let envRT = null;
+
+function positionSoleil(heure, jour = 172) {
+  const lat = 47.365 * Math.PI / 180, lon = 7.343;
+  const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + jour) / 365);
+  const B = 2 * Math.PI * (jour - 81) / 364;
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const tsol = heure * 60 - 120 + 4 * lon + eot;              // heure d'ete (UTC+2)
+  const H = (tsol / 4 - 180) * Math.PI / 180;
+  const el = Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(H));
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat)) + Math.PI;
+  return { el, az };
+}
+
+function majSoleil(heure) {
+  const { el, az } = positionSoleil(heure);
+  dirSoleil.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+  su.sunPosition.value.copy(dirSoleil);
+  const eu = skyEnv.material.uniforms;
+  for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[k].value = su[k].value;
+  eu.sunPosition.value.copy(dirSoleil);
+  const jourF = THREE.MathUtils.smoothstep(el, -0.05, 0.25);
+  soleil.intensity = 3.2 * jourF;
+  soleil.color.setHSL(0.09, 0.6 * (1 - jourF) + 0.25, 0.75 + 0.15 * jourF);
+  hemi.intensity = 0.15 + 0.3 * jourF;
+  renderer.toneMappingExposure = 0.45 + 0.2 * jourF;
+  scene.fog.color.setHSL(0.58, 0.35, 0.55 + 0.25 * jourF);
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(skyEnvScene, 0, 1, 100000);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.55;
+  const h = Math.floor(heure), m = Math.round((heure - h) * 60);
+  $('heure-txt').textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+// ------------------------------------------------------------ post-traitement
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 1.5, thickness: 4, scale: 1.0, samples: 16 });
+ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+ao.blendIntensity = 0.9;
+composer.addPass(ao);
+composer.addPass(new OutputPass());
+let qualite = mobile ? 'normale' : 'haute';
+function setQualite(q) {
+  qualite = q;
+  ao.enabled = q === 'haute';
+  soleil.shadow.mapSize.set(q === 'haute' ? 4096 : 2048, q === 'haute' ? 4096 : 2048);
+  if (soleil.shadow.map) { soleil.shadow.map.dispose(); soleil.shadow.map = null; }
+  renderer.setPixelRatio(q === 'haute' ? Math.min(devicePixelRatio, 2) : 1);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(innerWidth, innerHeight);
+  $('q-haute').classList.toggle('actif', q === 'haute');
+  $('q-normale').classList.toggle('actif', q !== 'haute');
+}
+
+// ------------------------------------------------------------ canicule : superposition dans les shaders
+// une seule texture (classes de chaleur, 5 m) partagee par tous les materiaux du sol et des batiments
+const CHAL = { tex: { value: null }, on: { value: 0 }, b: { value: new THREE.Vector4(0, 0, 1, 1) } };
+function avecChaleur(m, force) {
+  const prec = m.onBeforeCompile, cle = m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey() : 'base';
+  m.onBeforeCompile = (sh, r) => {
+    if (prec) prec.call(m, sh, r);
+    sh.uniforms.tChal = CHAL.tex; sh.uniforms.chalOn = CHAL.on; sh.uniforms.chalB = CHAL.b; sh.uniforms.chalF = { value: force };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vChPos;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 hp = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            hp = instanceMatrix * hp;
+          #endif
+          vChPos = (modelMatrix * hp).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tChal; uniform float chalOn; uniform vec4 chalB; uniform float chalF; varying vec3 vChPos;')
+      .replace('#include <opaque_fragment>', `
+        if (chalOn > 0.5) {
+          vec4 cc = texture2D(tChal, vec2((vChPos.x - chalB.x) * chalB.z, 1.0 - (vChPos.z - chalB.y) * chalB.w));
+          // garde l'eclairage (relief, ombres) mais remplace la couleur par celle de la zone
+          vec3 ecl = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02));
+          float e = clamp(dot(ecl, vec3(0.3, 0.59, 0.11)), 0.25, 3.0);
+          outgoingLight = mix(outgoingLight, cc.rgb * (0.35 + 0.42 * e), cc.a * chalF);
+        }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => cle + '+chaleur' + force;
+  return m;
+}
+
+// ------------------------------------------------------------ materiaux
+const texLoader = new THREE.TextureLoader();
+function chargerTex(url, srgb, essais = 3) {
+  return new Promise((ok) => texLoader.load(url, (t) => {
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = ANISO;
+    ok(t);
+  }, undefined, () => {            // reseau charge : on reessaie avant d'abandonner
+    if (essais > 1) setTimeout(() => chargerTex(url, srgb, essais - 1).then(ok), 700);
+    else { console.warn('texture introuvable', String(url).slice(0, 80)); ok(null); }
+  }));
+}
+
+function materiauFacade(tAlb, tNor, tOrm) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tAlb = { value: tAlb }; sh.uniforms.tNor = { value: tNor }; sh.uniforms.tOrm = { value: tOrm };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec2 _facuv; attribute vec3 _facinfo; attribute vec4 _teinte;
+        varying vec2 vFacUv; varying vec3 vFacInfo; varying vec4 vTeinte;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vFacUv = _facuv; vFacInfo = _facinfo; vTeinte = _teinte;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D tAlb; uniform sampler2D tNor; uniform sampler2D tOrm;
+        varying vec2 vFacUv; varying vec3 vFacInfo; varying vec4 vTeinte;
+        float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }`)
+      .replace('#include <map_fragment>', `
+        float fh = vFacUv.y;
+        float fst = floor(vFacInfo.y + 0.5);
+        float nUp = floor(max(vFacInfo.x - 3.6, 0.0) / 3.0 + 0.2);
+        float frow; vec2 fcont;
+        if (vFacInfo.z > 0.5) { frow = 3.0; fcont = vec2(vFacUv.x * 0.7, fh / 3.0); }
+        else if (fh < 3.6) { frow = 2.0; fcont = vec2(vFacUv.x, fh / 3.6); }
+        else {
+          float k = (fh - 3.6) / 3.0; fcont = vec2(vFacUv.x, k);
+          if (k >= nUp) frow = 3.0;
+          else frow = h13(vec3(floor(vFacUv.x) + 0.5, floor(k) + 0.5, vTeinte.a * 255.0)) < 0.25 ? 1.0 : 0.0;
+        }
+        vec2 ff = clamp(fract(fcont), 0.003, 0.997);
+        vec2 fuv = vec2((fst + ff.x) * 0.25, 1.0 - (frow + 1.0 - ff.y) * 0.25);
+        vec2 fdx = dFdx(fcont) * 0.25, fdy = dFdy(fcont) * 0.25;
+        vec3 falb = textureGrad(tAlb, fuv, fdx, fdy).rgb;
+        vec3 form = textureGrad(tOrm, fuv, fdx, fdy).rgb;
+        vec3 ftint = pow(vTeinte.rgb, vec3(2.2)) * 1.07;
+        float fvar = 0.93 + 0.07 * h13(vec3(floor(vFacUv.x * 0.5), floor(fh / 5.0), vTeinte.a * 97.0));
+        diffuseColor.rgb *= falb * mix(vec3(1.0), ftint, form.r) * fvar;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(form.g, 0.04, 1.0);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = form.b;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 nt = textureGrad(tNor, fuv, fdx, fdy).xyz * 2.0 - 1.0; nt.xy *= 1.5;
+          vec3 upv = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          vec3 T = cross(upv, normal); float lt = length(T);
+          if (lt > 1e-3) { T /= lt; vec3 B = cross(normal, T); normal = normalize(T * nt.x + B * nt.y + normal * nt.z); }
+        }`);
+  };
+  m.customProgramCacheKey = () => 'facade-delemont-1';
+  return avecChaleur(m, 0.5);
+}
+
+// --- sol : orthophoto + grain de detail visible de pres (enrobe, paves)
+function textureDetail() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), img = g.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) { const v = 110 + Math.random() * 60; img.data.set([v, v, v, 255], i * 4); }
+  g.putImageData(img, 0, 0);
+  for (let k = 0; k < 220; k++) {                     // taches plus larges, raccordees aux bords
+    const x = Math.random() * S, y = Math.random() * S, r = 2 + Math.random() * 10, v = Math.random() < 0.5 ? 0 : 255;
+    g.fillStyle = `rgba(${v},${v},${v},0.06)`;
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+let texDetail = null;
+function materiauSol() {
+  texDetail = texDetail || textureDetail();
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, color: 0xffffff });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tDet = { value: texDetail };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tDet;\nvarying vec3 vWPos;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        // eclaircit les ombres photographiees dans l'orthophoto (le soleil 3D est reglable)
+        float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+        diffuseColor.rgb *= mix(1.0, 0.085 / max(lum, 0.012), smoothstep(0.075, 0.0, lum) * 0.75);
+        float dCam = length(vWPos - cameraPosition);
+        float det = texture2D(tDet, vWPos.xz * 0.11).r * 0.65 + texture2D(tDet, vWPos.xz * 0.023).r * 0.35;
+        diffuseColor.rgb *= mix(1.0, 0.55 + 0.9 * det, 1.0 - smoothstep(20.0, 140.0, dCam));`);
+  };
+  m.customProgramCacheKey = () => 'sol-delemont-1';
+  return avecChaleur(m, 0.82);
+}
+
+// ------------------------------------------------------------ arbres
+function textureFeuilles() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 1800; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 112;
+    const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+    const l = 16 + Math.random() * 22 + (y < 128 ? 6 : 0);
+    g.fillStyle = `hsl(${78 + Math.random() * 34},${38 + Math.random() * 25}%,${l}%)`;
+    g.beginPath(); g.ellipse(x, y, 3 + Math.random() * 6, 2 + Math.random() * 3, Math.random() * Math.PI, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+function geoCouronne(n = 44) {
+  const geos = [];
+  for (let i = 0; i < n; i++) {
+    const p = new THREE.PlaneGeometry(0.95, 0.95);
+    p.rotateX(Math.random() * Math.PI); p.rotateY(Math.random() * Math.PI * 2); p.rotateZ(Math.random() * Math.PI);
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(Math.cbrt(Math.random()) * 0.6);
+    p.translate(v.x, v.y, v.z);
+    geos.push(p);
+  }
+  const g = mergeGeometries(geos);
+  const pos = g.attributes.position, nor = g.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {        // normales spheriques = eclairage doux de feuillage
+    v.fromBufferAttribute(pos, i).normalize(); nor.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
+let RA = null;   // ressources partagees des arbres
+function ressourcesArbres() {
+  if (RA) return RA;
+  const tex = textureFeuilles();
+  const geoT = new THREE.CylinderGeometry(0.11, 0.17, 1, 6); geoT.translate(0, 0.5, 0);
+  RA = {
+    tex, geoF: geoCouronne(), geoT,
+    matF: new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 }),
+    matT: new THREE.MeshStandardMaterial({ color: 0x4a3c30, roughness: 0.95 }),
+    profF: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.42 }),
+    geoLoin: new THREE.IcosahedronGeometry(1, 1),
+    matLoin: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }),
+  };
+  return RA;
+}
+function hash01(a, b) { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); }
+
+// arbres detailles (cartes de feuillage) : renvoie les objets a retirer plus tard
+function planterArbres(liste) {
+  if (!liste.length) return [];
+  const R = ressourcesArbres();
+  const crowns = new THREE.InstancedMesh(R.geoF, R.matF, liste.length);
+  const trunks = new THREE.InstancedMesh(R.geoT, R.matT, liste.length);
+  crowns.customDepthMaterial = R.profF;
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  liste.forEach(([x, y, z, h, r], i) => {
+    let k = 0; const rnd = () => hash01(x + (k++) * 1.37, z + h);   // aleatoire stable d'un chargement a l'autre
+    const hc = Math.min(h * 0.62, Math.max(2.5, r * 2.4));
+    const rr = r * (0.9 + rnd() * 0.25);
+    q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+    M.compose(new THREE.Vector3(x, y + h - hc * 0.5, z), q, new THREE.Vector3(rr * 1.1, hc * 0.55, rr * 1.1));
+    crowns.setMatrixAt(i, M);
+    col.setHSL(0.24 + rnd() * 0.06, 0.35 + rnd() * 0.2, 0.75 + rnd() * 0.4);
+    crowns.setColorAt(i, col);
+    const s = 0.7 + h / 25;
+    M.compose(new THREE.Vector3(x, y - 0.3, z), q, new THREE.Vector3(s, h - hc * 0.6 + 0.3, s));
+    trunks.setMatrixAt(i, M);
+  });
+  for (const m of [crowns, trunks]) { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
+  return [crowns, trunks];
+}
+
+// arbres lointains : une boule facettee par arbre, regroupees par morceau de 250 m
+// (masquees la ou les arbres detailles sont charges)
+const arbresLoin = new Map();
+function arbresLointains(parMorceau) {
+  const R = ressourcesArbres();
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  for (const [k, liste] of parMorceau) {
+    const m = new THREE.InstancedMesh(R.geoLoin, R.matLoin, liste.length);
+    liste.forEach(([x, y, z, h, r], i) => {
+      const hc = Math.min(h * 0.62, Math.max(2.5, r * 2.4));
+      M.compose(new THREE.Vector3(x, y + h - hc * 0.5, z), q, new THREE.Vector3(r * 0.95, hc * 0.5, r * 0.95));
+      m.setMatrixAt(i, M);
+      col.setHSL(0.24 + hash01(x, z) * 0.05, 0.38, 0.16 + hash01(z, x) * 0.08);
+      m.setColorAt(i, col);
+    });
+    m.castShadow = false; m.receiveShadow = true; m.computeBoundingSphere();
+    scene.add(m);
+    arbresLoin.set(k, m);
+  }
+}
+
+// ------------------------------------------------------------ mobilier urbain
+function placerMobilier(mob) {
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
+  const pierre = new THREE.MeshStandardMaterial({ color: 0xbfb49b, roughness: 0.9 });
+  const bois = new THREE.MeshStandardMaterial({ color: 0x7a5a3c, roughness: 0.8 });
+  const jaune = new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.5 });
+  const vert = new THREE.MeshStandardMaterial({ color: 0x2f4a3a, roughness: 0.6 });
+  const eau = new THREE.MeshStandardMaterial({ color: 0x3d5a66, roughness: 0.05, metalness: 0.2 });
+  const modeles = {
+    lampadaire: [[new THREE.CylinderGeometry(0.06, 0.09, 5, 8).translate(0, 2.5, 0), metal],
+                 [new THREE.BoxGeometry(0.5, 0.18, 0.3).translate(0.18, 5.0, 0), metal]],
+    banc: [[new THREE.BoxGeometry(1.8, 0.07, 0.45).translate(0, 0.45, 0), bois],
+           [new THREE.BoxGeometry(1.8, 0.4, 0.06).translate(0, 0.7, -0.22), bois],
+           [new THREE.BoxGeometry(1.6, 0.45, 0.4).translate(0, 0.22, 0).scale(1, 1, 0.2), metal]],
+    fontaine: [[new THREE.CylinderGeometry(1.3, 1.35, 0.75, 20).translate(0, 0.37, 0), pierre],
+               [new THREE.CylinderGeometry(1.15, 1.15, 0.05, 20).translate(0, 0.68, 0), eau],
+               [new THREE.CylinderGeometry(0.18, 0.22, 2.2, 10).translate(0, 1.1, 0), pierre]],
+    poubelle: [[new THREE.CylinderGeometry(0.25, 0.25, 0.9, 10).translate(0, 0.45, 0), vert]],
+    arret_bus: [[new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6).translate(0, 1.3, 0), metal],
+                [new THREE.BoxGeometry(0.45, 0.45, 0.04).translate(0, 2.45, 0), jaune]],
+    boite_lettres: [[new THREE.CylinderGeometry(0.04, 0.04, 1.0, 6).translate(0, 0.5, 0), metal],
+                    [new THREE.BoxGeometry(0.42, 0.5, 0.3).translate(0, 1.15, 0), jaune]],
+  };
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  for (const [type, pts] of Object.entries(mob)) {
+    const parts = modeles[type]; if (!parts || !pts.length) continue;
+    for (const [geo, mat] of parts) {
+      const im = new THREE.InstancedMesh(geo, mat, pts.length);
+      pts.forEach(([x, y, z], i) => {
+        q.setFromAxisAngle(up, ((x * 13.7 + z * 7.3) % 6.283));
+        M.compose(new THREE.Vector3(x, y, z), q, one); im.setMatrixAt(i, M);
+      });
+      im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
+    }
+  }
+}
+
+// ------------------------------------------------------------ sol environnant (orthophoto swisstopo en ligne)
+function lv95VersWgs(E, N) {
+  const y = (E - 2600000) / 1e6, x = (N - 1200000) / 1e6;
+  let lon = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y * y * y;
+  let lat = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x * x * x;
+  return [lat * 100 / 36, lon * 100 / 36];
+}
+function solEnvironnant(index, yBas) {
+  const [E0, N0] = index.origine_lv95;
+  const [xa, za, xb, zb] = index.emprise;
+  const cx = (xa + xb) / 2, cz = (za + zb) / 2, R = 4500;
+  const Z = 14, n = 2 ** Z;
+  const tile = (lat, lon) => [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n];
+  const coins = [[cx - R, cz - R], [cx + R, cz - R], [cx - R, cz + R], [cx + R, cz + R]].map(([x, z]) => tile(...lv95VersWgs(E0 + x, N0 - z)));
+  const tx0 = Math.floor(Math.min(...coins.map(c => c[0]))), tx1 = Math.floor(Math.max(...coins.map(c => c[0])));
+  const ty0 = Math.floor(Math.min(...coins.map(c => c[1]))), ty1 = Math.floor(Math.max(...coins.map(c => c[1])));
+  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#8c9474'; g.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO;
+  for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++) {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { g.drawImage(im, (tx - tx0) * 256, (ty - ty0) * 256); tex.needsUpdate = true; };
+    im.src = `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${Z}/${tx}/${ty}.jpeg`;
+  }
+  const seg = 48, geo = new THREE.PlaneGeometry(2 * R, 2 * R, seg, seg);
+  geo.rotateX(-Math.PI / 2); geo.translate(cx, yBas, cz);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const [px, py] = tile(...lv95VersWgs(E0 + pos.getX(i), N0 - pos.getZ(i)));
+    uv.setXY(i, (px - tx0) * 256 / W, 1 - (py - ty0) * 256 / H);
+  }
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  m.receiveShadow = true;
+  scene.add(m);
+}
+
+// ------------------------------------------------------------ chargement de la ville
+const morceaux = [];                 // morceaux detailles actuellement charges
+const loader = new GLTFLoader();
+let matFacade, INDEX = null, STREAMING = false;
+const infosMorceaux = new Map();     // cle "i_j" -> info (index.json)
+const batApercu = new Map();         // cle "i_j" -> batiments simplifies de la vue d'ensemble
+const arbresParMorceau = new Map();  // cle "i_j" -> liste d'arbres
+const apercuSols = [];
+let enChargement = 0;
+const cle = (i, j) => `${i}_${j}`;
+const TAILLE = () => INDEX.taille_morceau || 250;
+function cleEn(x, z) { const T = TAILLE(); return cle(Math.floor(x / T), Math.floor(-z / T)); }
+
+// --- acces aux donnees : fichiers separes (local) ou paquets (version en ligne)
+const paquets = new Map();           // nom -> promesse du contenu
+function chargerPaquet(nom) {
+  if (!paquets.has(nom)) {
+    paquets.set(nom, fetch(BASE + 'paquets/' + nom).then((r) => r.json()));
+    if (paquets.size > 6) paquets.delete(paquets.keys().next().value);   // garde les plus recents
+  }
+  return paquets.get(nom);
+}
+async function gunzipB64(b64) {
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+function grilleTerrain(th, nT, ox, oy, x0, z0, x1, z1, marge) {
+  const W = x1 - x0, H = z1 - z0, pos = new Float32Array(nT * nT * 3), uv = new Float32Array(nT * nT * 2);
+  for (let r = 0; r < nT; r++) for (let c = 0; c < nT; c++) {
+    const i = r * nT + c, x = x0 + c * W / (nT - 1), z = z1 - r * H / (nT - 1);
+    pos.set([x, oy + th[i] / 100, z], i * 3);
+    uv.set([(x - x0 + marge) / (W + 2 * marge), (z - z0 + marge) / (H + 2 * marge)], i * 2);
+  }
+  const idx = new Uint32Array((nT - 1) * (nT - 1) * 6); let k = 0;
+  for (let r = 0; r < nT - 1; r++) for (let c = 0; c < nT - 1; c++) {
+    const a = r * nT + c, b = a + 1, cc = a + nT + 1, d = a + nT;
+    idx.set([a, b, cc, a, cc, d], k); k += 6;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+  return g;
+}
+async function morceauCompact(info, d) {
+  const buf = await gunzipB64(d.d); let off = 0;
+  const take = (T, n) => { const a = new T(buf, off, n); off += n * T.BYTES_PER_ELEMENT; return a; };
+  const [ox, oy, oz] = d.o, q = d.q, nT = d.nT, [x0, , z0, x1, , z1] = info.b, M = 25;
+  const th = take(Int16Array, nT * nT), R = take(Int16Array, d.nR * 3), P = take(Int16Array, d.nM * 3);
+  const UV = take(Int16Array, d.nM * 2), INF = take(Uint16Array, d.nM * 2), TE = take(Uint8Array, d.nM * 4);
+  const groupe = new THREE.Group();
+  const ajoute = (nom, g) => { const m = new THREE.Mesh(g); m.name = nom; groupe.add(m); };
+  ajoute('terrain', grilleTerrain(th, nT, ox, oy, x0, z0, x1, z1, M));
+  const positions = (Q, n) => { const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = ox + Q[i * 3] * q; p[i * 3 + 1] = oy + Q[i * 3 + 1] * q; p[i * 3 + 2] = oz + Q[i * 3 + 2] * q; } return p; };
+  if (d.nR) {
+    const p = positions(R, d.nR), uv = new Float32Array(d.nR * 2);
+    for (let i = 0; i < d.nR; i++) { uv[i * 2] = (p[i * 3] - x0 + M) / (x1 - x0 + 2 * M); uv[i * 2 + 1] = (p[i * 3 + 2] - z0 + M) / (z1 - z0 + 2 * M); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals();
+    ajoute('toits', g);
+  }
+  if (d.nM) {
+    const g = new THREE.BufferGeometry(), fu = new Float32Array(d.nM * 2), fi = new Float32Array(d.nM * 3);
+    for (let i = 0; i < d.nM; i++) {
+      fu[i * 2] = UV[i * 2] / 256; fu[i * 2 + 1] = UV[i * 2 + 1] / 100;
+      fi[i * 3] = INF[i * 2] / 100; fi[i * 3 + 1] = INF[i * 2 + 1] >> 1; fi[i * 3 + 2] = INF[i * 2 + 1] & 1;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(positions(P, d.nM), 3));
+    g.setAttribute('_facuv', new THREE.BufferAttribute(fu, 2)); g.setAttribute('_facinfo', new THREE.BufferAttribute(fi, 3));
+    g.setAttribute('_teinte', new THREE.BufferAttribute(TE, 4, true)); g.computeVertexNormals();
+    ajoute('murs', g);
+  }
+  return { scene: groupe };
+}
+async function apercuCompact(a, p) {
+  const groupe = new THREE.Group(), [ox, oy] = p.o, [x0, , z0, x1, , z1] = a.b;
+  const th = new Int16Array(await gunzipB64(p.t));
+  const mt = new THREE.Mesh(grilleTerrain(th, p.nT, ox, oy, x0, z0, x1, z1, 0)); mt.name = 'terrain'; groupe.add(mt);
+  for (const [k, b64] of Object.entries(p.bat || {})) {
+    const buf = await gunzipB64(b64), n = buf.byteLength / 9;
+    const Q = new Int16Array(buf, 0, n * 3), C = new Uint8Array(buf, n * 6, n * 3);
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = ox + Q[i * 3] * 0.05; pos[i * 3 + 1] = oy + Q[i * 3 + 1] * 0.05; pos[i * 3 + 2] = p.o[2] + Q[i * 3 + 2] * 0.05;
+      c.setRGB(C[i * 3] / 255, C[i * 3 + 1] / 255, C[i * 3 + 2] / 255, THREE.SRGBColorSpace); col.set([c.r, c.g, c.b], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g); m.name = 'bat_' + k; groupe.add(m);
+  }
+  return { scene: groupe };
+}
+async function gltfMorceau(info) {
+  if (!INDEX.paquets) return loader.loadAsync(BASE + 'morceaux/' + info.f);
+  const p = await chargerPaquet(info.paquet);
+  const k = cle(info.i, info.j);
+  info.bdUri = p.bd[k];
+  if (INDEX.paquets === 2) return morceauCompact(info, p.morceaux[k]);
+  return loader.parseAsync(JSON.stringify(p.morceaux[k]), '');
+}
+function prepTex(t) { t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; }
+const atlas = new Map();             // mosaiques HD partagees : nom -> {p, refs}
+async function texturePour(c, niv) {
+  if (!INDEX.paquets) {
+    const t = await chargerTex(BASE + 'morceaux/' + c.f.replace(/\.(glb|json)$/, `_${niv}.jpg`), true);
+    return t && prepTex(t);
+  }
+  if (niv === 'bd') { const t = await chargerTex(c.bdUri, true); return t && prepTex(t); }
+  const [nom, sx, sy] = c.hd;
+  let a = atlas.get(nom);
+  if (!a) { a = { refs: 0, p: chargerTex(BASE + 'paquets/' + nom, true) }; atlas.set(nom, a); }
+  const base = await a.p;
+  if (!base) return null;
+  a.refs++;
+  const t = prepTex(base.clone());
+  t.offset.set(sx * 0.5, sy * 0.5); t.repeat.set(0.5, 0.5);
+  t.userData.atlas = nom;
+  return t;
+}
+function libererTex(t) {
+  const nom = t.userData && t.userData.atlas;
+  t.dispose();
+  if (nom && atlas.has(nom)) {
+    const a = atlas.get(nom);
+    if (--a.refs <= 0) { a.p.then((b) => b && b.dispose()); atlas.delete(nom); }
+  }
+}
+
+function majTextures() {
+  const p = camera.position;
+  let nbHD = 0;
+  const tri = morceaux.map((c) => [c, Math.hypot(p.x - c.cx, (p.y - c.cy) * 1.3, p.z - c.cz)]).sort((a, b) => a[1] - b[1]);
+  for (const [c, d] of tri) {
+    const veutHD = d < 520 && nbHD < 16 && (!INDEX.paquets || !!c.hd);
+    if (veutHD) nbHD++;
+    const niv = veutHD ? 'hd' : 'bd';
+    if (c.niveau === niv || c.enCours === niv) continue;
+    c.enCours = niv;
+    texturePour(c, niv).then((t) => {
+      if (!t) return;
+      if (c.enCours !== niv || c.retire) { libererTex(t); return; }
+      const old = c.tex; c.tex = t; c.niveau = niv;
+      for (const m of [c.matSol, c.matToit]) { const premier = !m.map; m.map = t; if (premier) m.needsUpdate = true; }
+      if (old) libererTex(old);
+    });
+  }
+}
+
+async function chargerMorceau(info) {
+  const k = cle(info.i, info.j);
+  const c = { ...info, k, cx: (info.b[0] + info.b[3]) / 2, cy: (info.b[1] + info.b[4]) / 2, cz: (info.b[2] + info.b[5]) / 2,
+    matSol: materiauSol(),
+    matToit: avecChaleur(new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, side: THREE.DoubleSide }), 0.75),
+    terrain: null, solides: [], arbres: [], racine: null };
+  info.etat = 'charge';
+  const gltf = await gltfMorceau(info);
+  c.bdUri = info.bdUri;
+  if (info.etat !== 'charge') return null;                 // annule entre-temps
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.name.startsWith('terrain')) { o.material = c.matSol; o.receiveShadow = true; c.terrain = o; }
+    else if (o.name.startsWith('toits')) { o.material = c.matToit; o.castShadow = o.receiveShadow = true; c.solides.push(o); }
+    else if (o.name.startsWith('murs')) { o.material = matFacade; o.castShadow = o.receiveShadow = true; c.solides.push(o); }
+  });
+  c.racine = gltf.scene;
+  // texture legere tout de suite (evite les morceaux blancs), la HD suit si on s'approche
+  const tbd = await texturePour(c, 'bd');
+  if (tbd) { c.tex = tbd; c.niveau = 'bd'; c.matSol.map = tbd; c.matToit.map = tbd; c.matSol.needsUpdate = c.matToit.needsUpdate = true; }
+  if (info.etat !== 'charge') { if (tbd) libererTex(tbd); return null; }
+  scene.add(gltf.scene);
+  if (STREAMING) {
+    c.arbres = planterArbres(arbresParMorceau.get(k) || []);
+    const b = batApercu.get(k); if (b) b.visible = false;
+    const al = arbresLoin.get(k); if (al) al.visible = false;
+  }
+  morceaux.push(c);
+  return c;
+}
+
+function retirerMorceau(c) {
+  c.retire = true;
+  scene.remove(c.racine);
+  c.racine.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  for (const m of c.arbres) { scene.remove(m); m.dispose(); }
+  c.matSol.dispose(); c.matToit.dispose(); if (c.tex) libererTex(c.tex);
+  const b = batApercu.get(c.k); if (b) b.visible = true;
+  const al = arbresLoin.get(c.k); if (al) al.visible = true;
+  morceaux.splice(morceaux.indexOf(c), 1);
+  infosMorceaux.get(c.k).etat = null;
+}
+
+// charge / decharge les morceaux detailles autour du point regarde
+function majStreaming() {
+  if (!STREAMING) return;
+  const f = modePieton ? pieton.pos : controls.target;
+  const h = Math.max(0, camera.position.y - f.y);
+  const R = THREE.MathUtils.clamp(420 + h * 1.1, 420, 1150);
+  const dist = (info) => Math.hypot((info.b[0] + info.b[3]) / 2 - f.x, (info.b[2] + info.b[5]) / 2 - f.z);
+  for (const c of [...morceaux]) if (dist(c) > R + 350) retirerMorceau(c);
+  const aCharger = [...infosMorceaux.values()].filter((i) => !i.etat && dist(i) < R).sort((a, b) => dist(a) - dist(b));
+  for (const info of aCharger) {
+    if (enChargement >= 4) break;
+    enChargement++;
+    chargerMorceau(info).catch((e) => { console.warn(e); info.etat = null; }).finally(() => { enChargement--; });
+  }
+}
+
+async function chargerApercu(index, etat) {
+  const matBat = avecChaleur(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }), 0.6);
+  let fait = 0;
+  await Promise.all(index.apercu.map(async (a) => {
+    try {
+      let gltf, img = a.img ? BASE + 'apercu/' + a.img : null;
+      if (index.paquets) {
+        const p = (await chargerPaquet(a.paquet))[a.f.replace(/\.(glb|json)$/, '')];
+        gltf = index.paquets === 2 ? await apercuCompact(a, p) : await loader.parseAsync(JSON.stringify(p.gltf), ''); img = p.img;
+      } else gltf = await loader.loadAsync(BASE + 'apercu/' + a.f);
+      const mat = avecChaleur(new THREE.MeshStandardMaterial({ roughness: 1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 8 }), 0.82);
+      if (img) chargerTex(img, true).then((t) => { if (t) { t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; mat.map = t; mat.needsUpdate = true; } });
+      else mat.color.set(0x8d9a72);
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.name.startsWith('terrain')) { o.material = mat; o.receiveShadow = true; apercuSols.push(o); }
+        else if (o.name.startsWith('bat_')) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+          const ca = o.geometry.attributes.color;   // couleurs sRGB -> lineaires
+          if (ca && ca.itemSize === 4) { const a = new Float32Array(ca.count * 3); const c = new THREE.Color();
+            for (let i = 0; i < ca.count; i++) { c.setRGB(ca.getX(i), ca.getY(i), ca.getZ(i), THREE.SRGBColorSpace); a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+            o.geometry.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+          o.material = matBat; o.castShadow = true; o.receiveShadow = true; batApercu.set(o.name.slice(4), o); if (morceaux.some((c) => c.k === o.name.slice(4))) o.visible = false; }
+      });
+      scene.add(gltf.scene);
+    } catch (e) { console.warn('apercu', a.f, e); }
+    fait++; etat(`Vue d’ensemble… ${fait}/${index.apercu.length}`, 0.05 + 0.45 * fait / index.apercu.length);
+  }));
+}
+
+async function chargerVille() {
+  const etat = (t, f) => { $('etat').textContent = t; if (f != null) document.querySelector('#chargement .barre div').style.width = (f * 100) + '%'; };
+  etat('Lecture de l’index…', 0.02);
+  let rep = await fetch(BASE + 'index.json');
+  if (!rep.ok && !params.get('zone')) { ZONE = 'pilote'; BASE = 'data/pilote/'; rep = await fetch(BASE + 'index.json'); }   // commune pas encore construite
+  const index = INDEX = await rep.json();
+  const [tAlb, tNor, tOrm] = await Promise.all([
+    chargerTex('data/facades/albedo.jpg', true), chargerTex('data/facades/normal.png', false), chargerTex('data/facades/orm.png', false)]);
+  matFacade = materiauFacade(tAlb, tNor, tOrm);
+  for (const m of index.morceaux) infosMorceaux.set(cle(m.i, m.j), m);
+  const modeStreaming = Array.isArray(index.apercu) && index.apercu.length > 0;
+
+  const [arbres, mob, lieux] = await Promise.all(['arbres.json', 'mobilier.json', 'lieux.json'].map((f) =>
+    fetch(BASE + f).then((r) => (r.ok ? r.json() : [])).catch(() => [])));
+
+  if (modeStreaming) {
+    // commune : vue d'ensemble complete + morceaux detailles charges a la volee
+    scene.fog.density = 0.00024;
+    controls.maxDistance = 9000;
+    await chargerApercu(index, etat);
+    for (const a of arbres || []) {
+      const k = cleEn(a[0], a[2]);
+      if (!arbresParMorceau.has(k)) arbresParMorceau.set(k, []);
+      arbresParMorceau.get(k).push(a);
+    }
+    arbresLointains(arbresParMorceau);
+    STREAMING = true;   // seulement maintenant : la vue d'ensemble est prete a etre masquee
+    etat('Quartier de départ…', 0.6);
+    majStreaming();
+    const t0 = performance.now();
+    while (enChargement > 0 && performance.now() - t0 < 25000) {
+      await new Promise((r) => setTimeout(r, 200));
+      majStreaming();
+      etat(`Quartier de départ… ${morceaux.length} morceaux`, Math.min(0.95, 0.6 + morceaux.length / 120));
+    }
+  } else {
+    // pilote : tout est charge d'un coup
+    let fait = 0;
+    const total = index.morceaux.length;
+    await Promise.all(index.morceaux.map(async (info) => {
+      await chargerMorceau(info);
+      fait++; etat(`Chargement de la ville… ${fait}/${total}`, 0.05 + 0.8 * fait / total);
+    }));
+    planterArbres(arbres || []);
+    const yBas = Math.min(...index.morceaux.map((m) => m.b[1]));
+    try { solEnvironnant(index, yBas - 1.0); } catch (e) { console.warn(e); }
+  }
+  majTextures();
+  placerMobilier(mob || {});
+  const dl = $('lieux');
+  window.LIEUX = lieux || [];
+  for (const l of window.LIEUX) { const o = document.createElement('option'); o.value = l.nom; dl.appendChild(o); }
+  $('sous-titre').textContent = index.zone === 'pilote' ? 'Pilote : Vieille Ville et gare' : 'Commune de Delémont';
+  etat('Prêt', 1);
+  setTimeout(() => { $('chargement').style.opacity = 0; setTimeout(() => $('chargement').remove(), 700); }, 250);
+}
+
+// ------------------------------------------------------------ navigation
+const ray = new THREE.Raycaster();
+function morceauEn(x, z) { return morceaux.find((c) => x >= c.b[0] && x < c.b[3] && z >= c.b[2] && z < c.b[5]); }
+function hauteurSol(x, z) {
+  const c = morceauEn(x, z); if (!c || !c.terrain) return null;
+  ray.set(new THREE.Vector3(x, 3000, z), new THREE.Vector3(0, -1, 0)); ray.far = 6000;
+  const hit = ray.intersectObject(c.terrain, false)[0];
+  return hit ? hit.point.y : null;
+}
+
+let vol = null;
+function volerVers(cible, distance = 260) {
+  const dirH = new THREE.Vector3().subVectors(camera.position, controls.target); dirH.y = 0;
+  if (dirH.lengthSq() < 1) dirH.set(0.6, 0, 0.8);
+  dirH.normalize();
+  const fin = cible.clone().addScaledVector(dirH, distance * 0.75); fin.y = cible.y + distance * 0.65;
+  vol = { t: 0, p0: camera.position.clone(), p1: fin, c0: controls.target.clone(), c1: cible.clone() };
+}
+
+$('recherche').addEventListener('change', (e) => {
+  const v = e.target.value.trim().toLowerCase();
+  const l = (window.LIEUX || []).find((x) => x.nom.toLowerCase() === v) || (window.LIEUX || []).find((x) => x.nom.toLowerCase().includes(v));
+  if (!l) return;
+  const p = new THREE.Vector3(...l.p);
+  if (modePieton) { pieton.pos.set(p.x, p.y + 1.7, p.z); } else volerVers(p, l.type === 'rue' ? 220 : 160);
+  e.target.blur();
+});
+
+renderer.domElement.addEventListener('dblclick', (e) => {
+  if (modePieton) return;
+  const m = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(m, camera); ray.far = 20000;
+  const objs = [...apercuSols, ...morceaux.flatMap((c) => [c.terrain, ...c.solides])].filter(Boolean);
+  const hit = ray.intersectObjects(objs, false)[0];
+  if (hit) volerVers(hit.point, Math.max(60, camera.position.distanceTo(hit.point) * 0.45));
+});
+
+// --- mode pieton
+let modePieton = false;
+const pieton = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, glisse: null };
+const touches = new Set();
+addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') touches.add(e.key.toLowerCase()); });
+addEventListener('keyup', (e) => touches.delete(e.key.toLowerCase()));
+let padK = null;
+document.querySelectorAll('#pad button').forEach((b) => {
+  b.addEventListener('pointerdown', () => (padK = b.dataset.k));
+  b.addEventListener('pointerup', () => (padK = null));
+  b.addEventListener('pointerleave', () => (padK = null));
+});
+renderer.domElement.addEventListener('pointerdown', (e) => { if (modePieton) pieton.glisse = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => (pieton.glisse = null));
+addEventListener('pointermove', (e) => {
+  if (!modePieton || !pieton.glisse) return;
+  pieton.yaw -= (e.clientX - pieton.glisse[0]) * 0.0042;
+  pieton.pitch = THREE.MathUtils.clamp(pieton.pitch - (e.clientY - pieton.glisse[1]) * 0.0042, -1.2, 1.2);
+  pieton.glisse = [e.clientX, e.clientY];
+});
+
+function setMode(p) {
+  modePieton = p;
+  controls.enabled = !p;
+  $('b-aerien').classList.toggle('actif', !p); $('b-pieton').classList.toggle('actif', p);
+  $('pieton-aide').style.display = p ? 'block' : 'none';
+  $('pad').style.display = p && mobile ? 'flex' : 'none';
+  if (p) {
+    const t = controls.target.clone();
+    const y = hauteurSol(t.x, t.z);
+    pieton.pos.set(t.x, (y ?? t.y) + 1.7, t.z);
+    const d = new THREE.Vector3().subVectors(t, camera.position);
+    pieton.yaw = Math.atan2(-d.x, -d.z); pieton.pitch = 0;
+    camera.near = 0.2; camera.updateProjectionMatrix();
+  } else {
+    const dir = new THREE.Vector3(-Math.sin(pieton.yaw), 0, -Math.cos(pieton.yaw));
+    controls.target.copy(pieton.pos).addScaledVector(dir, 20); controls.target.y = pieton.pos.y - 1.7;
+    camera.position.copy(pieton.pos).addScaledVector(dir, -90); camera.position.y += 70;
+    camera.near = 0.5; camera.updateProjectionMatrix();
+    controls.update();
+  }
+}
+$('b-aerien').onclick = () => setMode(false);
+$('b-pieton').onclick = () => setMode(true);
+// --- canicule
+const CHALEUR = { meta: null, px: null, w: 0, h: 0, charge: null };
+async function chargerChaleur() {
+  const meta = await (await fetch('data/chaleur/chaleur.json')).json();
+  const tex = await chargerTex('data/chaleur/chaleur.png', true);
+  if (!tex) throw new Error('carte de chaleur introuvable');
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  const el = meta.emprise_locale;
+  CHAL.tex.value = tex;
+  CHAL.b.value.set(el.x0, el.z0, 1 / (el.x1 - el.x0), 1 / (el.z1 - el.z0));
+  const img = tex.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+  CHALEUR.px = g.getImageData(0, 0, cv.width, cv.height).data; CHALEUR.w = cv.width; CHALEUR.h = cv.height;
+  CHALEUR.meta = meta;
+  const s = meta.seuils_C, f = (v) => (v > 0 ? '+' : '') + v;
+  const bornes = [`< ${f(s[0])} °C`, `${f(s[0])} à ${f(s[1])} °C`, `${f(s[1])} à ${f(s[2])} °C`, `${f(s[2])} à ${f(s[3])} °C`, `> ${f(s[3])} °C`];
+  $('classes').innerHTML = meta.classes.map((c, i) => ({ c, i })).reverse().map(({ c, i }) =>
+    `<div class="cl" data-i="${i}"><i style="background:rgb(${c.rgb})"></i><span>${c.nom}</span><span>${bornes[i]}</span></div>`).join('');
+  const d = meta.scenes.map((x) => x.date.split('-').reverse().join('.'));
+  const tmed = meta.scenes.reduce((a, x) => a + x.mediane_C, 0) / meta.scenes.length;
+  $('chal-note').innerHTML = `Écart à la température de surface moyenne de la commune (≈ ${tmed.toFixed(0)} °C vers midi ces jours-là). ` +
+    `Mesures satellite Landsat de ${meta.scenes.length} journées d’été sans nuages (${d.join(', ')}), affinées avec la couverture des arbres (LiDAR swisstopo). ` +
+    `Température du sol et des toits, pas de l’air : indicatif.`;
+}
+function zoneEn(x, z) {
+  const m = CHALEUR.meta; if (!m) return -1;
+  const el = m.emprise_locale;
+  const i = Math.floor((x - el.x0) / (el.x1 - el.x0) * CHALEUR.w), j = Math.floor((z - el.z0) / (el.z1 - el.z0) * CHALEUR.h);
+  if (i < 0 || j < 0 || i >= CHALEUR.w || j >= CHALEUR.h) return -1;
+  const o = (j * CHALEUR.w + i) * 4;
+  if (CHALEUR.px[o + 3] < 128) return -1;
+  const r = CHALEUR.px[o], g = CHALEUR.px[o + 1], b = CHALEUR.px[o + 2];
+  let best = -1, dmin = 1e9;
+  m.classes.forEach((c, k) => { const dd = (c.rgb[0] - r) ** 2 + (c.rgb[1] - g) ** 2 + (c.rgb[2] - b) ** 2; if (dd < dmin) { dmin = dd; best = k; } });
+  return best;
+}
+let zoneAff = -2;
+function majZone() {
+  if (!CHAL.on.value) return;
+  const f = modePieton ? pieton.pos : controls.target;
+  const k = zoneEn(f.x, f.z);
+  if (k === zoneAff) return;
+  zoneAff = k;
+  document.querySelectorAll('#legende .cl').forEach((e) => e.classList.toggle('ici', +e.dataset.i === k));
+  $('ici').textContent = k < 0 ? 'Centre de la vue : hors de la commune' : `Centre de la vue : ${CHALEUR.meta.classes[k].nom.toLowerCase()}`;
+}
+async function setChaleur(on) {
+  const b = $('b-chaleur');
+  if (on && !CHALEUR.meta) {
+    b.textContent = 'Chargement…';
+    try { CHALEUR.charge = CHALEUR.charge || chargerChaleur(); await CHALEUR.charge; }
+    catch (e) { console.warn(e); CHALEUR.charge = null; b.textContent = 'Carte indisponible'; return; }
+  }
+  CHAL.on.value = on ? 1 : 0;
+  b.classList.toggle('actif', on);
+  b.textContent = on ? 'Îlots de chaleur : masquer' : 'Îlots de chaleur : afficher';
+  $('legende').style.display = on ? 'block' : 'none';
+  $('cred-chal').style.display = on ? 'inline' : 'none';
+  zoneAff = -2; majZone();
+}
+$('b-chaleur').onclick = () => setChaleur(!CHAL.on.value);
+$('q-haute').onclick = () => setQualite('haute');
+$('q-normale').onclick = () => setQualite('normale');
+$('replier').onclick = () => { $('panneau').classList.toggle('replie'); $('replier').textContent = $('panneau').classList.contains('replie') ? '+' : '–'; };
+const hIn = $('heure');
+hIn.addEventListener('input', () => majSoleil(parseFloat(hIn.value)));
+
+const avant = new THREE.Vector3(), droite = new THREE.Vector3(), depl = new THREE.Vector3();
+function majPieton(dt) {
+  const k = touches;
+  const vit = (k.has('shift') ? 9 : 3.2) * dt;
+  avant.set(-Math.sin(pieton.yaw), 0, -Math.cos(pieton.yaw));
+  droite.set(Math.cos(pieton.yaw), 0, -Math.sin(pieton.yaw));
+  depl.set(0, 0, 0);
+  if (k.has('z') || k.has('w') || k.has('arrowup') || padK === 'avant') depl.add(avant);
+  if (k.has('s') || k.has('arrowdown') || padK === 'arriere') depl.sub(avant);
+  if (k.has('q') || k.has('a')) depl.sub(droite);
+  if (k.has('d')) depl.add(droite);
+  if (k.has('arrowleft')) pieton.yaw += 1.6 * dt;
+  if (k.has('arrowright')) pieton.yaw -= 1.6 * dt;
+  if (depl.lengthSq() > 0) {
+    depl.normalize();
+    const c = morceauEn(pieton.pos.x, pieton.pos.z);
+    let bloque = false;
+    if (c) {
+      ray.set(new THREE.Vector3(pieton.pos.x, pieton.pos.y - 0.8, pieton.pos.z), depl); ray.far = 0.6 + vit;
+      bloque = ray.intersectObjects(c.solides, false).length > 0;
+    }
+    if (!bloque) pieton.pos.addScaledVector(depl, vit);
+  }
+  const y = hauteurSol(pieton.pos.x, pieton.pos.z);
+  if (y != null) pieton.pos.y += (y + 1.7 - pieton.pos.y) * Math.min(1, dt * 10);
+  camera.position.copy(pieton.pos);
+  camera.rotation.set(pieton.pitch, pieton.yaw, 0, 'YXZ');
+}
+
+function majOmbre() {
+  const t = modePieton ? pieton.pos : controls.target;
+  const d = camera.position.distanceTo(t);
+  const s = THREE.MathUtils.clamp(modePieton ? 120 : d * 0.85, 60, 1100);
+  const cam = soleil.shadow.camera;
+  if (Math.abs(cam.right - s) > s * 0.08) {
+    cam.left = -s; cam.right = s; cam.top = s; cam.bottom = -s; cam.near = 10; cam.far = 5000;
+    cam.updateProjectionMatrix();
+  }
+  // aligne le centre sur la grille des texels (moins de scintillement)
+  const tex = (2 * s) / soleil.shadow.mapSize.x;
+  const cx = Math.round(t.x / tex) * tex, cz = Math.round(t.z / tex) * tex;
+  soleil.target.position.set(cx, t.y, cz);
+  soleil.position.set(cx, t.y, cz).addScaledVector(dirSoleil, 2000);
+  soleil.target.updateMatrixWorld();
+}
+
+// ------------------------------------------------------------ boucle
+const horloge = new THREE.Clock();
+let tTex = 0;
+function boucle() {
+  const dt = Math.min(horloge.getDelta(), 0.1);
+  if (vol) {
+    vol.t = Math.min(1, vol.t + dt / 1.6);
+    const e = vol.t < 0.5 ? 4 * vol.t ** 3 : 1 - (-2 * vol.t + 2) ** 3 / 2;
+    camera.position.lerpVectors(vol.p0, vol.p1, e);
+    controls.target.lerpVectors(vol.c0, vol.c1, e);
+    if (vol.t >= 1) vol = null;
+  }
+  if (modePieton) majPieton(dt); else controls.update();
+  majOmbre();
+  tTex += dt;
+  if (tTex > 0.4 && INDEX) { tTex = 0; majStreaming(); majTextures(); majZone(); }
+  if (qualite === 'haute') composer.render(); else renderer.render(scene, camera);
+  requestAnimationFrame(boucle);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+// position de depart : Vieille Ville vue du sud-est
+controls.target.set(830, 38, -1010);
+camera.position.set(1180, 260, -620);
+controls.update();
+setQualite(qualite);
+majSoleil(parseFloat(hIn.value));
+window.D3D = { THREE, camera, controls, setMode, pieton, majSoleil, setQualite, volerVers, scene, renderer, setChaleur };   // acces console
+boucle();
+if (params.get('chaleur')) setChaleur(true);
+chargerVille().catch((e) => { $('etat').textContent = 'Erreur de chargement : ' + e.message; console.error(e); });
+</script>
+</body>
+</html>
